@@ -1,0 +1,20 @@
+{
+  "name": "aqara-shutter-switch-h2-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zigbee2MQTT external converter for the Aqara Shutter Switch H2 EU (lumi.switch.aeu003)",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/lumi_switch_aeu003.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.4",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.0.3",
+    "zigbee-herdsman-converters": "26.105.0"
+  }
+}
