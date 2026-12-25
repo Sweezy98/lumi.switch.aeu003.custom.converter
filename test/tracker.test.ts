@@ -90,4 +90,34 @@ describe("MotionTracker", () => {
         vi.advanceTimersByTime(MAX_RUN_TIME_MS);
         expect(publish).toHaveBeenLastCalledWith({motor_state: "stopped"});
     });
+
+    // Replays a real run: the position read on arrival is answered with the value from before the
+    // movement, 0.64 s before the switch reports "stopped" and 1.5 s before it reports the real position.
+    it.each([
+        {direction: "closing", from: 100, to: 0, state: "CLOSE"},
+        {direction: "opening", from: 0, to: 100, state: "OPEN"},
+    ] as const)("ignores the outdated position read on arrival while $direction", ({direction, from, to, state}) => {
+        const slow: MotionSettings = {travelTimeOpenMs: 39_000, travelTimeCloseMs: 39_000, updateIntervalMs: 1_000};
+        tracker.reportPosition(from);
+        tracker.deviceReportsStatus = true;
+        tracker.start(direction, to, from, slow, publish);
+        vi.advanceTimersByTime(39_000);
+        expect(onArrival).toHaveBeenCalledOnce();
+
+        vi.advanceTimersByTime(51);
+        expect(tracker.reportPosition(from)).toEqual({motor_state: direction, state, position: to});
+        vi.advanceTimersByTime(641);
+        expect(tracker.stop()).toEqual({motor_state: "stopped", state, position: to});
+    });
+
+    it("ignores the outdated position after a reversal", () => {
+        tracker.reportPosition(100);
+        tracker.deviceReportsStatus = true;
+        tracker.start("closing", 0, 100, settings, publish);
+        vi.advanceTimersByTime(12_000);
+        tracker.start("opening", 80, undefined, settings, publish);
+        vi.advanceTimersByTime(8_000);
+        expect(tracker.reportPosition(100)).toMatchObject({position: 80});
+        expect(tracker.stop()).toMatchObject({position: 80});
+    });
 });

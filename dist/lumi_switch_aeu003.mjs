@@ -138,6 +138,8 @@ var MotionTracker = class {
   deviceReportsStatus = false;
   motion;
   lastPosition;
+  /** Last position sent by the device itself, never an estimate. */
+  lastReportedPosition;
   publish = () => {
   };
   tickTimer;
@@ -184,9 +186,14 @@ var MotionTracker = class {
   }
   /** Handles a position reported by the device. */
   reportPosition(position) {
+    const isOutdated = this.isOutdated(position);
+    this.lastReportedPosition = position;
     if (!this.motion) {
       this.lastPosition = position;
       return void 0;
+    }
+    if (this.deviceReportsStatus && isOutdated) {
+      return this.movingPayload();
     }
     if (this.deviceReportsStatus || this.isEchoOfStart(position)) {
       this.rebase(position);
@@ -238,6 +245,13 @@ var MotionTracker = class {
     } else {
       this.lastPosition = position;
     }
+  }
+  /**
+   * The device only updates its position once the motor has stopped. A read before that, e.g. the one
+   * on arrival, returns the position from before the movement.
+   */
+  isOutdated(position) {
+    return this.motion !== void 0 && (position === this.motion.startPosition || position === this.lastReportedPosition);
   }
   isEchoOfStart(position) {
     if (!this.motion) {

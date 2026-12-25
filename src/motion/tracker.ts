@@ -34,6 +34,8 @@ export class MotionTracker {
 
     private motion?: ActiveMotion;
     private lastPosition?: number;
+    /** Last position sent by the device itself, never an estimate. */
+    private lastReportedPosition?: number;
     private publish: Publish = () => {};
     private tickTimer?: NodeJS.Timeout;
     private stopTimer?: NodeJS.Timeout;
@@ -91,9 +93,15 @@ export class MotionTracker {
 
     /** Handles a position reported by the device. */
     reportPosition(position: number): Payload | undefined {
+        const isOutdated = this.isOutdated(position);
+        this.lastReportedPosition = position;
         if (!this.motion) {
             this.lastPosition = position;
             return undefined;
+        }
+        if (this.deviceReportsStatus && isOutdated) {
+            // Keep the estimate; the device reports the real position after "stopped".
+            return this.movingPayload();
         }
         if (this.deviceReportsStatus || this.isEchoOfStart(position)) {
             this.rebase(position);
@@ -151,6 +159,14 @@ export class MotionTracker {
         } else {
             this.lastPosition = position;
         }
+    }
+
+    /**
+     * The device only updates its position once the motor has stopped. A read before that, e.g. the one
+     * on arrival, returns the position from before the movement.
+     */
+    private isOutdated(position: number): boolean {
+        return this.motion !== undefined && (position === this.motion.startPosition || position === this.lastReportedPosition);
     }
 
     private isEchoOfStart(position: number): boolean {
